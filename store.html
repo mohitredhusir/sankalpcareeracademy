@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sankalp Career Academy — Notes & Quiz Store</title>
+<style>
+  :root {
+    --navy: #1B365D;
+    --steel: #2C5E8A;
+    --bg: #F1F5F9;
+    --card: #FFFFFF;
+    --text: #1E293B;
+    --muted: #64748B;
+    --ok: #15803D;
+    --ok-bg: #DCFCE7;
+    --warn: #B45309;
+    --warn-bg: #FEF3C7;
+    --bad: #B91C1C;
+    --bad-bg: #FEE2E2;
+    --wa: #16A34A;
+    --border: #CBD5E1;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+  .topbar {
+    position: sticky; top: 0; z-index: 20;
+    background: var(--navy); color: #fff;
+    padding: 12px 16px; display: flex; justify-content: space-between; align-items: center;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.18);
+  }
+  .brand { font-size: 16px; font-weight: 800; letter-spacing: 0.2px; }
+  .brand-sub { font-size: 11px; opacity: 0.85; }
+  .top-btn {
+    background: rgba(255,255,255,0.16); color: #fff; border: 1px solid rgba(255,255,255,0.28);
+    padding: 6px 11px; border-radius: 8px; font-size: 12.5px; font-weight: 700; cursor: pointer;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 14px 12px 48px; }
+  .hero {
+    background: linear-gradient(135deg, var(--navy), var(--steel));
+    color: #fff; border-radius: 16px; padding: 20px 18px; margin-bottom: 14px;
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+  }
+  .hero h1 { margin: 0 0 4px; font-size: 21px; }
+  .hero p { margin: 0; font-size: 13.5px; opacity: 0.92; }
+  .demo-pill {
+    background: #FEF3C7; color: #92400E; padding: 6px 12px; border-radius: 99px;
+    font-size: 12px; font-weight: 700; margin-bottom: 12px; display: inline-block;
+  }
+  .bar-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; align-items: center; }
+  .chip {
+    padding: 7px 14px; border-radius: 99px; border: 1.5px solid var(--border);
+    background: #fff; color: var(--text); font-size: 13px; font-weight: 700; cursor: pointer;
+  }
+  .chip.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+  .search {
+    flex: 1; min-width: 180px; padding: 8px 12px; border-radius: 99px;
+    border: 1.5px solid var(--border); font-size: 13.5px; background: #fff;
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; }
+  .item-card {
+    background: var(--card); border-radius: 14px; padding: 16px;
+    border: 1px solid #E2E8F0; box-shadow: 0 2px 10px rgba(15,23,42,0.06);
+    display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+  }
+  .badges { display: flex; gap: 6px; flex-wrap: wrap; }
+  .badge { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 99px; background: #EEF3F8; color: var(--navy); }
+  .badge.note { background: #EDE9FE; color: #5B21B6; }
+  .badge.quiz { background: #DBEAFE; color: #1E40AF; }
+  .badge.approved { background: var(--ok-bg); color: var(--ok); }
+  .badge.pending { background: var(--warn-bg); color: var(--warn); }
+  .item-title { font-size: 16px; font-weight: 800; color: var(--navy); margin: 4px 0 2px; line-height: 1.3; }
+  .item-desc { font-size: 13px; color: var(--muted); line-height: 1.45; margin: 0; }
+  .item-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid #F1F5F9; }
+  .price { font-size: 18px; font-weight: 800; color: var(--navy); }
+  .btn {
+    padding: 9px 14px; border: none; border-radius: 10px; font-size: 13.5px;
+    font-weight: 700; cursor: pointer; transition: opacity 0.15s;
+  }
+  .btn:hover { opacity: 0.92; }
+  .btn-navy { background: var(--navy); color: #fff; }
+  .btn-green { background: var(--ok); color: #fff; }
+  .btn-wa { background: var(--wa); color: #fff; }
+  .btn-outline { background: #fff; color: var(--navy); border: 1.5px solid var(--border); }
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(15,23,42,0.55); z-index: 40;
+    display: none; align-items: center; justify-content: center; padding: 14px;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: #fff; border-radius: 16px; padding: 18px; max-width: 460px; width: 100%;
+    max-height: 92vh; overflow-y: auto; box-shadow: 0 20px 50px rgba(0,0,0,0.25);
+  }
+  .modal h2 { margin: 0 0 6px; font-size: 18px; color: var(--navy); }
+  .field { margin-bottom: 10px; }
+  .field label { display: block; font-size: 12.5px; font-weight: 700; color: var(--navy); margin-bottom: 4px; }
+  .field input { width: 100%; padding: 9px 11px; border: 1.5px solid var(--border); border-radius: 9px; font-size: 14px; }
+  .qr-box {
+    text-align: center; background: #F8FAFC; border: 1.5px dashed var(--steel);
+    border-radius: 12px; padding: 12px; margin: 10px 0;
+  }
+  .qr-box img { width: 180px; height: 180px; border-radius: 8px; background: #fff; padding: 6px; border: 1px solid #E2E8F0; }
+  .upi-pill { font-family: monospace; font-size: 13px; background: #EEF3F8; padding: 4px 10px; border-radius: 6px; display: inline-block; margin-top: 4px; color: var(--navy); font-weight: 700; }
+  .card { background: #fff; border-radius: 14px; padding: 18px; border: 1px solid #E2E8F0; box-shadow: 0 4px 14px rgba(15,23,42,0.06); }
+  .opt-btn {
+    width: 100%; text-align: left; padding: 11px 12px; border-radius: 10px;
+    border: 1.5px solid var(--border); background: #F8FAFC; font-size: 14.5px;
+    margin-bottom: 8px; cursor: pointer; display: flex; gap: 10px; align-items: flex-start;
+  }
+  .opt-btn.correct { background: var(--ok-bg); border-color: var(--ok); color: #14532D; }
+  .opt-btn.wrong { background: var(--bad-bg); border-color: var(--bad); color: #7F1D1D; }
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: #0F172A; color: #fff; padding: 9px 16px; border-radius: 99px;
+    font-size: 13px; z-index: 60; display: none;
+  }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div>
+    <div class="brand">Sankalp Career Academy</div>
+    <div class="brand-sub">Paid Notes &amp; Interactive Quiz Store</div>
+  </div>
+  <div style="display:flex;gap:6px;">
+    <button type="button" class="top-btn" id="btnMyProfile">👤 Student Login</button>
+    <button type="button" class="top-btn" id="btnRefresh">↻ Sync</button>
+  </div>
+</div>
+
+<div class="wrap">
+  <!-- STORE VIEW -->
+  <div id="viewStore">
+    <div class="hero">
+      <div>
+        <h1>Study Notes &amp; Practice Quizzes</h1>
+        <p>Instant UPI QR / Google Pay checkout • Verified Google Drive delivery • Live Score Tracking</p>
+      </div>
+      <div style="text-align:right;font-size:12.5px;opacity:0.92;" id="studentTag">Not signed in</div>
+    </div>
+
+    <div id="demoBanner" class="demo-pill hidden">Demo Preview Mode — Paste your Google Apps Script Web App URL in API_URL inside store.html to go live.</div>
+
+    <div class="bar-row">
+      <button type="button" class="chip active" data-filter="all">All</button>
+      <button type="button" class="chip" data-filter="Note">📄 Notes (PDF)</button>
+      <button type="button" class="chip" data-filter="Quiz">📝 Quizzes</button>
+      <button type="button" class="chip" data-filter="free">🎁 Free</button>
+      <input type="text" class="search" id="searchBox" placeholder="Search chapter or class...">
+    </div>
+
+    <div class="grid" id="catalogGrid"></div>
+  </div>
+
+  <!-- QUIZ PLAYER VIEW -->
+  <div id="viewQuiz" class="hidden card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <button type="button" class="btn btn-outline" id="btnExitQuiz" style="padding:6px 11px;">← Back to Store</button>
+      <span id="qProg" style="font-size:13px;font-weight:700;color:var(--navy);"></span>
+    </div>
+    <h2 id="quizTitle" style="margin:0 0 10px;color:var(--navy);"></h2>
+    <div id="quizBody"></div>
+    <div style="display:flex;gap:8px;margin-top:12px;">
+      <button type="button" class="btn btn-outline" id="qPrev" style="flex:1;">← Prev</button>
+      <button type="button" class="btn btn-navy" id="qNext" style="flex:1;">Next →</button>
+    </div>
+  </div>
+</div>
+
+<!-- LOGIN MODAL -->
+<div class="modal-bg" id="loginModal">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <h2>Student Details</h2>
+      <button type="button" class="btn btn-outline" id="closeLogin" style="padding:4px 9px;">✕</button>
+    </div>
+    <p style="font-size:13px;color:var(--muted);margin:0 0 10px;">Aapke unlocked Notes aur Quizzes aapke 10-digit Phone Number se linked rahenge.</p>
+    <div class="field">
+      <label for="inName">Student Name</label>
+      <input id="inName" type="text" placeholder="e.g., Rahul Sharma">
+    </div>
+    <div class="field">
+      <label for="inPhone">10-Digit Phone / WhatsApp Number</label>
+      <input id="inPhone" type="tel" placeholder="e.g., 9876543210">
+    </div>
+    <button type="button" class="btn btn-navy" id="saveLogin" style="width:100%;">Save &amp; Check My Purchases</button>
+  </div>
+</div>
+
+<!-- UPI CHECKOUT MODAL -->
+<div class="modal-bg" id="payModal">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <h2 id="payTitle">Pay via UPI</h2>
+      <button type="button" class="btn btn-outline" id="closePay" style="padding:4px 9px;">✕</button>
+    </div>
+    <div id="payItemInfo" style="font-size:13.5px;color:var(--muted);margin-bottom:6px;"></div>
+
+    <div class="qr-box">
+      <img id="qrImg" src="" alt="UPI QR Code">
+      <div style="font-size:13px;font-weight:700;margin-top:6px;" id="qrAmount"></div>
+      <div class="upi-pill" id="upiText"></div>
+      <div style="margin-top:8px;">
+        <a id="upiDeepLink" href="#" class="btn btn-green" style="display:inline-block;text-decoration:none;width:100%;">Open Google Pay / PhonePe / Paytm</a>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="inUtr">Step 2: Enter 12-Digit UTR / Transaction ID</label>
+      <input id="inUtr" type="text" placeholder="e.g., 436281905412">
+    </div>
+    <button type="button" class="btn btn-navy" id="btnSubmitOrder" style="width:100%;">Submit Payment Proof</button>
+    <button type="button" class="btn btn-wa" id="btnWaReceipt" style="width:100%;margin-top:8px;">Send Payment Screenshot on WhatsApp</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// =========================================================================
+// PASTE YOUR GOOGLE APPS SCRIPT WEB APP URL BELOW (ends with /exec)
+// Leave blank "" to run in Demo Preview Mode.
+// =========================================================================
+const API_URL = "https://script.google.com/macros/s/AKfycbw8EFgDTOYB2DWPCqzI_1YxRDhukzwBkb3R3yX0goqUxdnR9ISt3RlyqaspVvOzDOkw/exec";
+
+const DEMO_ITEMS = [
+  { id: "PHY10-T500-QUIZ", title: "Class 10 Physics: Target 500 Quiz", cls: "Class 10", subject: "Physics", type: "Quiz", price: 29, desc: "Interactive slide practice covering Light, Human Eye, Electricity & Magnetism with instant score." },
+  { id: "PHY10-T500-NOTE", title: "Class 10 Physics: Target 500 Solved Notes (PDF)", cls: "Class 10", subject: "Physics", type: "Note", price: 49, desc: "18-page 2-column Cambria solved booklet with 56 original diagrams and Word equations." },
+  { id: "PHY12-CH1-FREE", title: "Class 12 Physics: Electric Charges Sample Notes", cls: "Class 12", subject: "Physics", type: "Note", price: 0, desc: "Free formula sheet & line-by-line theory preview for Class 12 boards." },
+  { id: "PHY12-MCQ-PACK", title: "Class 12 Physics: 150 Board MCQ Practice Pack", cls: "Class 12", subject: "Physics", type: "Quiz", price: 39, desc: "CBSE board-level MCQs and Assertion-Reason tests with explanations." }
+];
+
+const DEMO_QUIZ = [
+  { q: "Two thin lenses of power +3.5 D and -2.5 D are placed in contact. What is the net power?", opts: { a: "+1.0 D", b: "+1.5 D", c: "+2.5 D", d: "+2.0 D" }, ans: "a", expl: "P = P1 + P2 = 3.5 + (-2.5) = +1.0 D." },
+  { q: "An electric kettle consumes 1 kW at 220 V. Which fuse rating must be used?", opts: { a: "1 A", b: "2 A", c: "4 A", d: "5 A" }, ans: "d", expl: "I = P/V = 1000/220 = 4.55 A, so a 5 A fuse is needed." },
+  { q: "At the time of short circuit, the electric current in the circuit:", opts: { a: "varies continuously", b: "does not change", c: "reduces substantially", d: "increases heavily" }, ans: "d", expl: "Resistance drops near zero during a short circuit, causing current to surge." }
+];
+
+const state = {
+  items: [],
+  orders: {}, // itemId -> "Pending" | "Approved" | "Rejected"
+  upiId: "9050255831@upi",
+  teacherName: "Sankalp Career Academy",
+  whatsappNo: "919050255831",
+  filter: "all",
+  search: "",
+  studentName: "",
+  studentPhone: "",
+  activePayItem: null,
+  quiz: { itemId: "", title: "", list: [], idx: 0, ans: {}, start: 0 }
+};
+
+try {
+  state.studentName = localStorage.getItem("ska_name") || "";
+  state.studentPhone = localStorage.getItem("ska_phone") || "";
+} catch (e) {}
+
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.style.display = "block";
+  clearTimeout(window._t);
+  window._t = setTimeout(() => { t.style.display = "none"; }, 2600);
+}
+
+function updateStudentTag() {
+  document.getElementById("studentTag").textContent =
+    state.studentPhone ? `👤 ${state.studentName} (${state.studentPhone})` : "Not signed in";
+}
+
+async function loadCatalog() {
+  if (!API_URL) {
+    document.getElementById("demoBanner").classList.remove("hidden");
+    state.items = DEMO_ITEMS;
+    renderCatalog();
+    return;
+  }
+  try {
+    const r = await fetch(`${API_URL}?action=catalog`);
+    const d = await r.json();
+    if (d.ok) {
+      state.items = d.items || [];
+      state.upiId = d.upiId || state.upiId;
+      state.teacherName = d.teacherName || state.teacherName;
+      state.whatsappNo = d.whatsappNo || state.whatsappNo;
+      if (state.studentPhone) await checkAccess();
+      renderCatalog();
+    } else toast(d.error || "Could not load catalog");
+  } catch (e) {
+    toast("Network error loading store. Showing demo items.");
+    state.items = DEMO_ITEMS;
+    renderCatalog();
+  }
+}
+
+async function checkAccess() {
+  if (!API_URL || !state.studentPhone) return;
+  try {
+    const r = await fetch(`${API_URL}?action=checkAccess&phone=${encodeURIComponent(state.studentPhone)}`);
+    const d = await r.json();
+    if (d.ok) {
+      state.orders = {};
+      (d.orders || []).forEach(o => { state.orders[o.itemId] = o.status; });
+      renderCatalog();
+    }
+  } catch (e) {}
+}
+
+function renderCatalog() {
+  const grid = document.getElementById("catalogGrid");
+  const list = state.items.filter(it => {
+    if (state.filter === "Note" && it.type !== "Note") return false;
+    if (state.filter === "Quiz" && it.type !== "Quiz") return false;
+    if (state.filter === "free" && it.price > 0) return false;
+    if (state.search) {
+      const s = state.search.toLowerCase();
+      return (it.title + " " + it.cls + " " + it.subject).toLowerCase().includes(s);
+    }
+    return true;
+  });
+
+  if (!list.length) {
+    grid.innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;color:var(--muted);">No items match your filter.</div>`;
+    return;
+  }
+
+  grid.innerHTML = list.map(it => {
+    const st = state.orders[it.id] || "";
+    const unlocked = it.price === 0 || st.toLowerCase() === "approved";
+    const pending = !unlocked && st.toLowerCase() === "pending";
+    const statusBadge = unlocked
+      ? `<span class="badge approved">✓ Unlocked</span>`
+      : pending
+        ? `<span class="badge pending">⏳ Approval Pending</span>`
+        : "";
+
+    const actionBtn = unlocked
+      ? `<button type="button" class="btn btn-green" data-open="${it.id}">${it.type === "Quiz" ? "Play Quiz →" : "Download PDF"}</button>`
+      : pending
+        ? `<button type="button" class="btn btn-outline" data-check="${it.id}">Check Status</button>`
+        : `<button type="button" class="btn btn-navy" data-buy="${it.id}">Buy ₹${it.price}</button>`;
+
+    return `<div class="item-card">
+      <div>
+        <div class="badges">
+          <span class="badge ${it.type.toLowerCase()}">${it.type === "Quiz" ? "📝 Quiz" : "📄 PDF Note"}</span>
+          <span class="badge">${it.cls}</span>
+          ${statusBadge}
+        </div>
+        <div class="item-title">${it.title}</div>
+        <p class="item-desc">${it.desc}</p>
+      </div>
+      <div class="item-foot">
+        <div class="price">${it.price === 0 ? "FREE" : "₹" + it.price}</div>
+        ${actionBtn}
+      </div>
+    </div>`;
+  }).join("");
+
+  grid.querySelectorAll("[data-buy]").forEach(b => b.addEventListener("click", () => startCheckout(b.dataset.buy)));
+  grid.querySelectorAll("[data-open]").forEach(b => b.addEventListener("click", () => openItem(b.dataset.open)));
+  grid.querySelectorAll("[data-check]").forEach(b => b.addEventListener("click", () => {
+    checkAccess();
+    toast("Checking latest approval status...");
+  }));
+}
+
+function startCheckout(itemId) {
+  if (!state.studentPhone) {
+    openLogin(() => startCheckout(itemId));
+    return;
+  }
+  const item = state.items.find(x => x.id === itemId);
+  if (!item) return;
+  state.activePayItem = item;
+  const note = encodeURIComponent(`${item.id}-${state.studentPhone}`);
+  const pn = encodeURIComponent(state.teacherName);
+  const upiUrl = `upi://pay?pa=${encodeURIComponent(state.upiId)}&pn=${pn}&am=${item.price}&cu=INR&tn=${note}`;
+  document.getElementById("payTitle").textContent = `Unlock ${item.type}`;
+  document.getElementById("payItemInfo").textContent = `${item.title} • ${state.studentName} (${state.studentPhone})`;
+  document.getElementById("qrAmount").textContent = `Scan & Pay: ₹${item.price}`;
+  document.getElementById("upiText").textContent = state.upiId;
+  document.getElementById("upiDeepLink").href = upiUrl;
+  document.getElementById("qrImg").src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiUrl)}`;
+  document.getElementById("inUtr").value = "";
+  document.getElementById("payModal").classList.add("open");
+}
+
+document.getElementById("btnSubmitOrder").addEventListener("click", async () => {
+  const utr = document.getElementById("inUtr").value.trim();
+  if (utr.length < 6) { toast("Enter valid UTR / Transaction ID"); return; }
+  const it = state.activePayItem;
+  if (!API_URL) {
+    // Demo mode instant preview approval
+    state.orders[it.id] = "Approved";
+    document.getElementById("payModal").classList.remove("open");
+    renderCatalog();
+    toast("Demo mode: Item unlocked immediately!");
+    return;
+  }
+  try {
+    const r = await fetch(API_URL, {
+      method: "POST",
+      body: JSON.stringify({
+        action: "submitOrder",
+        name: state.studentName,
+        phone: state.studentPhone,
+        itemId: it.id,
+        itemTitle: it.title,
+        amount: it.price,
+        utr: utr
+      })
+    });
+    const d = await r.json();
+    if (d.ok) {
+      state.orders[it.id] = "Pending";
+      document.getElementById("payModal").classList.remove("open");
+      renderCatalog();
+      toast(`Order ${d.orderId} submitted! Waiting for approval.`);
+    } else toast(d.error || "Order failed");
+  } catch (e) {
+    toast("Error submitting order.");
+  }
+});
+
+document.getElementById("btnWaReceipt").addEventListener("click", () => {
+  const it = state.activePayItem;
+  const utr = document.getElementById("inUtr").value.trim() || "(attach screenshot)";
+  const msg = encodeURIComponent(
+    `*💰 New Store Payment*\nName: ${state.studentName}\nPhone: ${state.studentPhone}\nItem: ${it.title}\nAmount: ₹${it.price}\nUTR: ${utr}\nPlease approve my access.`
+  );
+  window.open(`https://wa.me/${state.whatsappNo}?text=${msg}`, "_blank");
+});
+
+async function openItem(itemId) {
+  const item = state.items.find(x => x.id === itemId);
+  if (!item) return;
+
+  if (!API_URL) {
+    if (item.type === "Quiz") startQuiz(item.id, item.title, DEMO_QUIZ);
+    else toast("Demo mode: Connect Google Drive File ID via Apps Script to download real PDF.");
+    return;
+  }
+  toast("Loading from Google Drive...");
+  try {
+    const r = await fetch(`${API_URL}?action=getContent&itemId=${encodeURIComponent(item.id)}&phone=${encodeURIComponent(state.studentPhone)}`);
+    const d = await r.json();
+    if (!d.ok) { toast(d.error || "Access denied"); return; }
+    if (d.type === "Quiz") {
+      startQuiz(item.id, d.title, d.data);
+    } else {
+      const a = document.createElement("a");
+      a.href = `data:${d.mime};base64,${d.base64}`;
+      a.download = d.fileName || "notes.pdf";
+      a.click();
+      toast("Downloading PDF...");
+    }
+  } catch (e) {
+    toast("Could not fetch file from Drive.");
+  }
+}
+
+function startQuiz(itemId, title, list) {
+  state.quiz = { itemId, title, list, idx: 0, ans: {}, start: Date.now() };
+  document.getElementById("viewStore").classList.add("hidden");
+  document.getElementById("viewQuiz").classList.remove("hidden");
+  document.getElementById("quizTitle").textContent = title;
+  renderQuizQ();
+}
+
+function renderQuizQ() {
+  const qz = state.quiz;
+  const q = qz.list[qz.idx];
+  document.getElementById("qProg").textContent = `Q ${qz.idx + 1} / ${qz.list.length}`;
+  document.getElementById("qPrev").disabled = qz.idx === 0;
+  document.getElementById("qNext").textContent = qz.idx === qz.list.length - 1 ? "Submit Quiz ✓" : "Next →";
+
+  const chosen = qz.ans[qz.idx];
+  let html = `<p style="font-size:16px;font-weight:600;margin:0 0 12px;">${q.q}</p>`;
+  ["a","b","c","d"].forEach(k => {
+    if (!q.opts || !q.opts[k]) return;
+    let cls = "opt-btn";
+    if (chosen) {
+      if (k === q.ans) cls += " correct";
+      else if (k === chosen) cls += " wrong";
+    }
+    html += `<button type="button" class="${cls}" data-k="${k}" ${chosen ? "disabled" : ""}><b>(${k.toUpperCase()})</b> <span>${q.opts[k]}</span></button>`;
+  });
+  if (chosen && q.expl) {
+    html += `<div style="margin-top:8px;padding:10px;border-radius:8px;background:#F0F9FF;border-left:4px solid var(--steel);font-size:13.5px;"><b>Explanation:</b> ${q.expl}</div>`;
+  }
+  const body = document.getElementById("quizBody");
+  body.innerHTML = html;
+  body.querySelectorAll(".opt-btn").forEach(b => b.addEventListener("click", () => {
+    qz.ans[qz.idx] = b.dataset.k;
+    renderQuizQ();
+  }));
+}
+
+async function finishQuiz() {
+  const qz = state.quiz;
+  let score = 0; const wrong = [];
+  qz.list.forEach((q, i) => {
+    if (qz.ans[i] === q.ans) score++;
+    else wrong.push(`Q${i + 1}`);
+  });
+  const total = qz.list.length;
+  const pct = Math.round((score / Math.max(1, total)) * 100);
+  const timeSec = Math.floor((Date.now() - qz.start) / 1000);
+
+  if (API_URL && state.studentPhone) {
+    try {
+      await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({
+          action: "submitResult",
+          name: state.studentName,
+          phone: state.studentPhone,
+          itemId: qz.itemId,
+          quizTitle: qz.title,
+          score, total, percent: pct, timeSec,
+          wrongList: wrong.join(", ")
+        })
+      });
+    } catch (e) {}
+  }
+
+  const msg = encodeURIComponent(`*📊 Quiz Result*\nStudent: ${state.studentName}\nQuiz: ${qz.title}\nScore: ${score}/${total} (${pct}%)\nWrong: ${wrong.join(", ") || "None"}`);
+  document.getElementById("quizBody").innerHTML = `
+    <div style="text-align:center;padding:12px 0;">
+      <div style="font-size:32px;font-weight:800;color:var(--navy);">${score} / ${total}</div>
+      <div style="font-size:15px;font-weight:700;color:var(--ok);margin-bottom:10px;">Accuracy: ${pct}% • Time: ${timeSec}s</div>
+      <div style="font-size:13.5px;color:var(--muted);margin-bottom:14px;">Wrong: ${wrong.join(", ") || "None 🎉"}</div>
+      <a class="btn btn-wa" style="display:inline-block;text-decoration:none;" target="_blank" href="https://wa.me/${state.whatsappNo}?text=${msg}">Send Score on WhatsApp</a>
+    </div>`;
+  document.getElementById("qNext").textContent = "Done";
+  toast("Result saved!");
+}
+
+document.getElementById("qPrev").addEventListener("click", () => { if (state.quiz.idx > 0) { state.quiz.idx--; renderQuizQ(); } });
+document.getElementById("qNext").addEventListener("click", () => {
+  if (document.getElementById("qNext").textContent === "Done") {
+    document.getElementById("viewQuiz").classList.add("hidden");
+    document.getElementById("viewStore").classList.remove("hidden");
+    return;
+  }
+  if (state.quiz.idx < state.quiz.list.length - 1) { state.quiz.idx++; renderQuizQ(); }
+  else finishQuiz();
+});
+document.getElementById("btnExitQuiz").addEventListener("click", () => {
+  document.getElementById("viewQuiz").classList.add("hidden");
+  document.getElementById("viewStore").classList.remove("hidden");
+});
+
+let afterLoginCb = null;
+function openLogin(cb) {
+  afterLoginCb = cb || null;
+  document.getElementById("inName").value = state.studentName;
+  document.getElementById("inPhone").value = state.studentPhone;
+  document.getElementById("loginModal").classList.add("open");
+}
+document.getElementById("btnMyProfile").addEventListener("click", () => openLogin(null));
+document.getElementById("closeLogin").addEventListener("click", () => document.getElementById("loginModal").classList.remove("open"));
+document.getElementById("closePay").addEventListener("click", () => document.getElementById("payModal").classList.remove("open"));
+document.getElementById("saveLogin").addEventListener("click", async () => {
+  const n = document.getElementById("inName").value.trim();
+  const p = document.getElementById("inPhone").value.replace(/\D/g, "").slice(-10);
+  if (!n || p.length !== 10) { toast("Enter valid Name & 10-digit Phone"); return; }
+  state.studentName = n; state.studentPhone = p;
+  try { localStorage.setItem("ska_name", n); localStorage.setItem("ska_phone", p); } catch (e) {}
+  updateStudentTag();
+  document.getElementById("loginModal").classList.remove("open");
+  await checkAccess();
+  if (afterLoginCb) { const fn = afterLoginCb; afterLoginCb = null; fn(); }
+});
+document.getElementById("btnRefresh").addEventListener("click", () => { loadCatalog(); toast("Synced!"); });
+document.querySelectorAll(".chip").forEach(c => c.addEventListener("click", () => {
+  document.querySelectorAll(".chip").forEach(x => x.classList.remove("active"));
+  c.classList.add("active");
+  state.filter = c.dataset.filter;
+  renderCatalog();
+}));
+document.getElementById("searchBox").addEventListener("input", e => { state.search = e.target.value; renderCatalog(); });
+
+updateStudentTag();
+loadCatalog();
+</script>
+</body>
+</html>
