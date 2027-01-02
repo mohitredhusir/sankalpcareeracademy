@@ -2421,7 +2421,7 @@ function __scaGateReg() {
   try { if (typeof loadUserUnlocked === 'function') loadUserUnlocked(); } catch (e) {}
   try { if (typeof refreshAllPurchasedViews === 'function') refreshAllPurchasedViews(); } catch (e) {}
   try {
-    var api = (typeof DEFAULT_DRIVE_API_URL === 'string' ? DEFAULT_DRIVE_API_URL : '').trim();
+    var api = (typeof DEFAULT_DRIVE_API_URL === 'string' && DEFAULT_DRIVE_API_URL.trim() ? DEFAULT_DRIVE_API_URL.trim() : 'https://script.google.com/macros/s/AKfycbx7y4vUc3o9y27Qo4c2woNnCc8zYoccY_COa4mpjJF1MIMovaLvr54_BC5h8bXcpybV2A/exec');
     if (!api) api = (localStorage.getItem('sankalp_drive_api_url') || '').trim();
     if (api) {
       fetch(api, {
@@ -4934,7 +4934,7 @@ render();
 
 // ================= SILENT BACKGROUND GOOGLE DRIVE AUTO-SYNC (ADMIN-ONLY) =================
 // Paste your deployed Apps Script Web App URL here once — students never see any Drive/admin button!
-const DEFAULT_DRIVE_API_URL = "";
+const DEFAULT_DRIVE_API_URL = "https://script.google.com/macros/s/AKfycbx7y4vUc3o9y27Qo4c2woNnCc8zYoccY_COa4mpjJF1MIMovaLvr54_BC5h8bXcpybV2A/exec";
 const DRIVE_API_KEY = "sankalp_drive_api_url";
 const BASE_ITEMS = ITEMS.slice();
 
@@ -5306,6 +5306,21 @@ let TESTS_DATA = [
 const BASE_TESTS = TESTS_DATA.slice();
 TESTS_DATA.forEach(t => { if (!ITEMS.find(x => x.id === t.id)) ITEMS.push(t); });
 
+function matchDrillSubject(item, subjKey) {
+  if (!subjKey || subjKey === "all") return true;
+  const hay = (String(item.subject || "") + " " + String(item.topic || "") + " " + String(item.title || "")).toLowerCase();
+  const k = String(subjKey).toLowerCase();
+  if (k === "biology") return /\b(bio|biology|botany|zoology|living world|biological)\b/.test(hay);
+  if (k === "physics") return /\b(phy|physics)\b/.test(hay);
+  if (k === "chemistry") return /\b(chem|chemistry)\b/.test(hay);
+  if (k === "maths") return /\b(math|maths|mathematics)\b/.test(hay);
+  if (k === "science") return /\b(sci|science)\b/.test(hay) && !/social science/.test(hay);
+  if (k === "english") return /\b(eng|english)\b/.test(hay);
+  if (k === "hindi") return /\b(hin|hindi)\b/.test(hay);
+  if (k === "social science") return /\b(sst|social science|social studies|history|civics|geography|economics)\b/.test(hay);
+  return hay.includes(k);
+}
+
 function getTestGroupMatch(t, grp) {
   if (grp === "all") return true;
   if (["12","11","10","9"].includes(grp)) return String(t.cls) === grp;
@@ -5354,7 +5369,7 @@ function renderTests() {
       </div>
       <div class="drill-step-title">2️⃣ Subject चुनें:</div>
       <div class="drill-grid">${DRILL_SUBJECT_META.map(s => {
-        const cnt = s.key === "all" ? inGroup.length : inGroup.filter(t => (String(t.subject||"") + " " + String(t.topic||"")).toLowerCase().includes(s.key.toLowerCase())).length;
+        const cnt = s.key === "all" ? inGroup.length : inGroup.filter(t => matchDrillSubject(t, s.key)).length;
         return `<button type="button" class="drill-btn" style="--btn-accent:${s.color};" data-ts-subj="${s.key}">
           <span class="drill-ico">${s.ico}</span>
           <span class="drill-name">${s.label}</span>
@@ -5368,7 +5383,7 @@ function renderTests() {
     return;
   }
 
-  const finalList = testSelSubj === "all" ? inGroup : inGroup.filter(t => (String(t.subject||"") + " " + String(t.topic||"")).toLowerCase().includes(testSelSubj.toLowerCase()));
+  const finalList = testSelSubj === "all" ? inGroup : inGroup.filter(t => matchDrillSubject(t, testSelSubj));
   host.innerHTML = `<div class="drill-bar">
       <button type="button" class="drill-back" id="tsBack2">← Back</button>
       <span class="drill-crumb">Tests › ${grpObj.label} › ${testSelSubj === 'all' ? 'All Subjects' : testSelSubj}</span>
