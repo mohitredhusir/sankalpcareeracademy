@@ -5029,7 +5029,14 @@ if (achFilterStrip) {
 const homeAchJumpBtn = document.getElementById("homeAchJumpBtn");
 if (homeAchJumpBtn) {
   homeAchJumpBtn.addEventListener("click", () => {
-    
+    showView("tuition");
+    setTimeout(() => {
+      const el = document.getElementById("tuitionAchievements");
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 120);
+  });
+}
+
 // ================= BOOKS (PAID & FREE) =================
 let BOOKS_DATA = [
   // Class 12
@@ -5730,12 +5737,6 @@ function syncAuthGateVisibility() {
 
 syncAuthGateVisibility();
 showView("tuition");
-    setTimeout(() => {
-      const el = document.getElementById("tuitionAchievements");
-      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 120);
-  });
-}
 
 // Auto-sync silently on startup if URL is already saved
 syncFromDrive();
