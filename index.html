@@ -4180,8 +4180,17 @@ function hasClassPass(cls) {
   const norm = __scaNormCls(cls);
   if (!norm || !currentUser || !Array.isArray(currentUser.classPasses)) return false;
   const owned = currentUser.classPasses.map(__scaNormCls);
-  if (owned.includes(norm)) return true;
-  if (norm === "agri" && (owned.includes("agri10") || owned.includes("agri12"))) return true;
+  const meta = (currentUser.classPassMeta && typeof currentUser.classPassMeta === "object") ? currentUser.classPassMeta : {};
+  const isAlive = function(k) {
+    const m = meta[k];
+    if (m && m.expiresAt) {
+      const expMs = Date.parse(m.expiresAt);
+      if (!isNaN(expMs) && Date.now() > expMs) return false;
+    }
+    return true;
+  };
+  if (owned.includes(norm) && isAlive(norm)) return true;
+  if (norm === "agri" && ((owned.includes("agri10") && isAlive("agri10")) || (owned.includes("agri12") && isAlive("agri12")))) return true;
   return false;
 }
 function isItemUnlocked(id) {
@@ -8298,6 +8307,9 @@ document.addEventListener("keydown", function(e) {
     <button type="button" class="sta-util-pill" id="staFlashPill" title="Revision Flashcards">🃏 Cards</button>
     <button type="button" class="sta-util-pill" id="staNoticePill" title="Academy Notices">📢 Notices</button>
     <button type="button" class="sta-util-pill" id="staTablePill" title="Study Timetable">📅 Plan</button>
+    <button type="button" class="sta-util-pill" id="staRankPill" title="Live Leaderboard">🏆 Rank</button>
+    <button type="button" class="sta-util-pill" id="staHistoryPill" title="Test Attempt History">📊 History</button>
+    <button type="button" class="sta-util-pill" id="staDoubtPill" title="Ask a Doubt">❓ Doubt</button>
   </div>
   <div class="sta-wrap" id="staContent"></div>
   <div class="sta-bottom-nav" id="staBottomNav"></div>
@@ -8989,9 +9001,12 @@ document.addEventListener("keydown", function(e) {
         if (map[s] !== undefined) ans = map[s];
         else ans = opts.findIndex(function(o){ return String(o).trim().toLowerCase() === s.toLowerCase(); });
       }
+      var optsHi = q.options_hi || q.choices_hi || null;
       return {
         q: q.question || q.q || q.text || ("Question " + (i + 1)),
+        q_hi: q.question_hi || q.q_hi || "",
         options: Array.isArray(opts) ? opts : [],
+        options_hi: Array.isArray(optsHi) ? optsHi : null,
         answer: ans,
         exp: q.explanation || q.exp || q.solution || ""
       };
@@ -9011,10 +9026,38 @@ document.addEventListener("keydown", function(e) {
       else wrong++;
     });
     var total = st.questions.length;
+    var posM = st.negMode ? 4 : 1;
+    var negM = st.negMode ? 1 : 0;
+    var maxMarks = total * posM;
+    var netScore = (correct * posM) - (wrong * negM);
     var pct = total ? Math.round((correct / total) * 100) : 0;
     var used = Math.max(0, st.totalSec - st.remainSec);
     document.getElementById("scaTqClock").textContent = "DONE";
-    document.getElementById("scaTqProgress").textContent = correct + "/" + total + " (" + pct + "%)";
+    document.getElementById("scaTqProgress").textContent = netScore + "/" + maxMarks + " (" + pct + "%)";
+    // Save attempt to local history & push to Google Sheet Leaderboard
+    try {
+      var hist = JSON.parse(localStorage.getItem("sca_quiz_history_v1") || "[]");
+      hist.unshift({
+        date: new Date().toLocaleDateString("en-IN"),
+        track: (st.item && st.item.cls) || (document.getElementById("staTrackSelect") && document.getElementById("staTrackSelect").value) || "all",
+        title: (st.item && st.item.title) || "Timed Quiz",
+        score: netScore, maxMarks: maxMarks, correct: correct, wrong: wrong, skipped: skipped,
+        accuracy: pct, timeSec: used, negMode: !!st.negMode
+      });
+      localStorage.setItem("sca_quiz_history_v1", JSON.stringify(hist.slice(0, 50)));
+      var uObj = null;
+      try { uObj = (typeof currentUser !== "undefined" && currentUser) ? currentUser : JSON.parse(localStorage.getItem("sankalp_current_user") || "null"); } catch (e) {}
+      if (window.SCA_EXEC_URL) {
+        fetch(window.SCA_EXEC_URL + "?action=save_quiz_score&track=" + encodeURIComponent(hist[0].track)
+          + "&quizTitle=" + encodeURIComponent(hist[0].title)
+          + "&name=" + encodeURIComponent((uObj && uObj.name) || "Student")
+          + "&phone=" + encodeURIComponent((uObj && uObj.phone) || "")
+          + "&score=" + encodeURIComponent(netScore)
+          + "&maxMarks=" + encodeURIComponent(maxMarks)
+          + "&accuracy=" + encodeURIComponent(pct)
+          + "&timeSec=" + encodeURIComponent(used)).catch(function(){});
+      }
+    } catch (e) {}
     var review = st.questions.map(function(q, i){
       var pick = st.answers[i];
       var ok = pick === q.answer;
@@ -9030,7 +9073,8 @@ document.addEventListener("keydown", function(e) {
     }).join("");
     body.innerHTML = '<div style="text-align:center;background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;border-radius:16px;padding:16px;margin-bottom:14px;">'
       + '<div style="font-size:13px;opacity:.85;">' + (st.autoSubmitted ? "⏰ Auto-Submitted (Time Up)" : "✅ Test Submitted") + '</div>'
-      + '<div style="font-size:32px;font-weight:900;margin:4px 0;">' + correct + ' / ' + total + ' (' + pct + '%)</div>'
+      + '<div style="font-size:32px;font-weight:900;margin:4px 0;">' + netScore + ' / ' + maxMarks + ' (' + pct + '%)</div>'
+      + '<div style="font-size:11.5px;margin-bottom:4px;opacity:.9;">Marking: ' + (st.negMode ? '+4 Correct / −1 Wrong (NEET/JEE/NDA)' : '+1 Correct / 0 Wrong') + '</div>'
       + '<div style="font-size:12.5px;">✅ ' + correct + ' सही • ❌ ' + wrong + ' गलत • ⏭ ' + skipped + ' छोड़े • ⏱ समय लगा: ' + fmtTime(used) + '</div></div>'
       + '<div style="font-size:14px;font-weight:900;margin-bottom:8px;">📋 Answer Review</div>' + review;
     foot.innerHTML = '<button type="button" class="sta-open-btn" id="scaTqRetryBtn" style="flex:1;background:#0f172a;color:#fff;padding:10px;">🔄 Re-Attempt</button>'
@@ -9048,11 +9092,15 @@ document.addEventListener("keydown", function(e) {
     var nav = '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px;">' + st.questions.map(function(_, i){
       var act = i === st.idx;
       var done = st.answers[i] !== undefined;
-      var bg = act ? "#0f172a" : (done ? "#15803d" : "#e2e8f0");
-      var fg = (act || done) ? "#fff" : "#334155";
+      var mk = !!st.marked[i];
+      var bg = act ? "#0f172a" : (mk ? "#7c3aed" : (done ? "#15803d" : "#e2e8f0"));
+      var fg = (act || mk || done) ? "#fff" : "#334155";
       return '<button type="button" data-tqi="' + i + '" style="min-width:30px;height:30px;border:0;border-radius:8px;background:' + bg + ';color:' + fg + ';font-size:12px;font-weight:900;cursor:pointer;">' + (i + 1) + '</button>';
     }).join("") + '</div>';
-    var opts = q.options.map(function(o, oi){
+    var showOpts = (st.langHi && q.options_hi && q.options_hi.length) ? q.options_hi : q.options;
+    var showQ = (st.langHi && q.q_hi) ? q.q_hi : q.q;
+    var hasHi = !!(q.q_hi || (q.options_hi && q.options_hi.length));
+    var opts = showOpts.map(function(o, oi){
       var sel = st.answers[st.idx] === oi;
       return '<button type="button" data-tqo="' + oi + '" style="width:100%;text-align:left;padding:11px 13px;margin-bottom:8px;border-radius:12px;border:2px solid ' + (sel ? "#1d4ed8" : "#cbd5e1") + ';background:' + (sel ? "#eff6ff" : "#fff") + ';color:#0f172a;font-size:14px;font-weight:700;cursor:pointer;display:flex;gap:9px;align-items:center;">'
         + '<span style="width:24px;height:24px;border-radius:999px;background:' + (sel ? "#1d4ed8" : "#e2e8f0") + ';color:' + (sel ? "#fff" : "#334155") + ';display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;flex-shrink:0;">' + String.fromCharCode(65 + oi) + '</span>'
@@ -9061,7 +9109,12 @@ document.addEventListener("keydown", function(e) {
     body.innerHTML = nav
       + '<div style="background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:14px;padding:14px;margin-bottom:12px;">'
       + '<div style="font-size:11.5px;font-weight:800;color:#64748b;margin-bottom:4px;">Question ' + (st.idx + 1) + ' of ' + total + ' • ⏱ 1 Minute / Question</div>'
-      + '<div style="font-size:16px;font-weight:900;color:#0f172a;line-height:1.45;">' + escH(q.q) + '</div></div>'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">'
+      + '<button type="button" id="scaTqNegToggle" style="border:1px solid #cbd5e1;background:' + (st.negMode ? '#fef2f2' : '#f1f5f9') + ';color:' + (st.negMode ? '#b91c1c' : '#334155') + ';font-size:11px;font-weight:900;padding:3px 9px;border-radius:999px;cursor:pointer;">' + (st.negMode ? 'Marking: +4 / −1' : 'Marking: +1 / 0') + '</button>'
+      + '<button type="button" id="scaTqMarkBtn" style="border:1px solid #c4b5fd;background:' + (st.marked[st.idx] ? '#7c3aed' : '#f5f3ff') + ';color:' + (st.marked[st.idx] ? '#fff' : '#6d28d9') + ';font-size:11px;font-weight:900;padding:3px 9px;border-radius:999px;cursor:pointer;">' + (st.marked[st.idx] ? '🟣 Marked for Review' : '☆ Mark for Review') + '</button>'
+      + (hasHi ? ('<button type="button" id="scaTqLangBtn" style="border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;font-size:11px;font-weight:900;padding:3px 9px;border-radius:999px;cursor:pointer;">' + (st.langHi ? '🌐 Show English' : '🌐 हिंदी में देखें') + '</button>') : '')
+      + '</div>'
+      + '<div style="font-size:16px;font-weight:900;color:#0f172a;line-height:1.45;">' + escH(showQ) + '</div></div>'
       + opts;
     body.querySelectorAll("[data-tqi]").forEach(function(b){
       b.onclick = function(){ st.idx = parseInt(b.getAttribute("data-tqi"), 10); renderTqQuestion(); };
@@ -9069,6 +9122,12 @@ document.addEventListener("keydown", function(e) {
     body.querySelectorAll("[data-tqo]").forEach(function(b){
       b.onclick = function(){ st.answers[st.idx] = parseInt(b.getAttribute("data-tqo"), 10); renderTqQuestion(); };
     });
+    var nb = document.getElementById("scaTqNegToggle");
+    if (nb) nb.onclick = function(){ st.negMode = !st.negMode; renderTqQuestion(); };
+    var mb = document.getElementById("scaTqMarkBtn");
+    if (mb) mb.onclick = function(){ st.marked[st.idx] = !st.marked[st.idx]; renderTqQuestion(); };
+    var lb = document.getElementById("scaTqLangBtn");
+    if (lb) lb.onclick = function(){ st.langHi = !st.langHi; renderTqQuestion(); };
     foot.innerHTML = '<button type="button" class="sta-open-btn" id="scaTqPrev" ' + (st.idx === 0 ? "disabled" : "") + ' style="background:#e2e8f0;color:#0f172a;padding:9px 14px;">◀ Prev</button>'
       + '<button type="button" class="sta-open-btn" id="scaTqSubmit" style="background:#dc2626;color:#fff;padding:9px 16px;">✅ Submit Test</button>'
       + '<button type="button" class="sta-open-btn" id="scaTqNext" ' + (st.idx >= total - 1 ? "disabled" : "") + ' style="background:#0f172a;color:#fff;padding:9px 14px;">Next ▶</button>';
@@ -9080,7 +9139,8 @@ document.addEventListener("keydown", function(e) {
   function startTimedQuizWithQuestions(item, questions){
     stopTq();
     var totalSec = questions.length * 60; // STRICT: 1 minute per question!
-    tqState = { item: item, questions: questions, idx: 0, answers: {}, totalSec: totalSec, remainSec: totalSec, autoSubmitted: false };
+    var autoNeg = /neet|jee|nda|vlda/i.test(String((item && item.cls) || "") + " " + String((item && item.title) || ""));
+    tqState = { item: item, questions: questions, idx: 0, answers: {}, marked: {}, negMode: autoNeg, langHi: false, totalSec: totalSec, remainSec: totalSec, autoSubmitted: false };
     document.getElementById("scaTqTitle").textContent = "⏱ " + (item.title || "Quiz / Test");
     document.getElementById("scaTimedQuizModal").classList.add("open");
     renderTqQuestion();
@@ -9589,6 +9649,449 @@ document.addEventListener("keydown", function(e) {
       + '" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe>';
     modal.classList.add("open");
   };
+})();
+</script>
+
+
+<script id="scaSingleDeviceSecurity">
+(function(){
+  // Stable unique token per browser/device (persists in localStorage)
+  function getMyDeviceToken(){
+    var k = "sca_device_token_v1";
+    var t = "";
+    try { t = localStorage.getItem(k) || ""; } catch (e) {}
+    if (!t) {
+      t = "DEV-" + Date.now() + "-" + Math.random().toString(36).slice(2, 10);
+      try { localStorage.setItem(k, t); } catch (e) {}
+    }
+    return t;
+  }
+  window.getScaDeviceToken = getMyDeviceToken;
+
+  function showKickedOverlay(msg){
+    // Close any open PDF / Quiz / Video reader immediately
+    ["previewModal", "scaTimedQuizModal", "scaVideoModal", "scaUtilModal", "libModal"].forEach(function(id){
+      var el = document.getElementById(id);
+      if (el) el.classList.remove("open", "pdf-fullscreen");
+    });
+    // Clear local session so kicked device cannot access paid items offline
+    try {
+      localStorage.removeItem("sankalp_current_user");
+      localStorage.removeItem("sankalp_unlocked");
+      localStorage.removeItem("sca_session_v1");
+    } catch (e) {}
+    if (document.getElementById("scaKickedOverlay")) return;
+    var ov = document.createElement("div");
+    ov.id = "scaKickedOverlay";
+    ov.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.96);display:flex;align-items:center;justify-content:center;padding:20px;";
+    ov.innerHTML = '<div style="max-width:400px;width:100%;background:#fff;border-radius:20px;padding:26px 20px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.45);color:#0f172a;">'
+      + '<div style="font-size:48px;margin-bottom:8px;">🔒</div>'
+      + '<div style="font-size:19px;font-weight:900;color:#b91c1c;margin-bottom:8px;">दूसरे डिवाइस पर लॉगिन मिला!</div>'
+      + '<div style="font-size:14px;line-height:1.6;color:#334155;margin-bottom:18px;">'
+      + (msg || "आपका अकाउंट किसी दूसरे फ़ोन या ब्राउज़र पर लॉगिन हो गया है। <b>एक बार में सिर्फ़ 1 डिवाइस</b> ही अनुमत है। इस डिवाइस से लॉगआउट कर दिया गया है।")
+      + '</div>'
+      + '<button type="button" id="scaKickedReloginBtn" style="width:100%;padding:12px;border:0;border-radius:12px;background:#0f172a;color:#fde68a;font-size:14px;font-weight:900;cursor:pointer;">दोबारा इस डिवाइस पर लॉगिन करें</button>'
+      + '<div style="font-size:11.5px;color:#64748b;margin-top:10px;">मदद: +91 90502 55831 (Sankalp Career Academy)</div></div>';
+    document.body.appendChild(ov);
+    document.getElementById("scaKickedReloginBtn").onclick = function(){ location.reload(); };
+  }
+
+  var checking = false;
+  window.verifyScaSingleSession = async function(){
+    if (checking) return true;
+    var u = null;
+    try { u = (typeof currentUser !== "undefined" && currentUser) ? currentUser : JSON.parse(localStorage.getItem("sankalp_current_user") || "null"); } catch (e) {}
+    if (!u || (!u.phone && !u.email) || !window.SCA_EXEC_URL) return true;
+    var tok = u.deviceToken || getMyDeviceToken();
+    if (!u.deviceToken) {
+      u.deviceToken = tok;
+      try { localStorage.setItem("sankalp_current_user", JSON.stringify(u)); } catch (e) {}
+    }
+    checking = true;
+    try {
+      var qs = "?action=check_session&phone=" + encodeURIComponent(u.phone || "")
+        + "&email=" + encodeURIComponent(u.email || "")
+        + "&deviceToken=" + encodeURIComponent(tok)
+        + "&_t=" + Date.now();
+      var res = await fetch(window.SCA_EXEC_URL + qs);
+      var data = await res.json();
+      if (data && data.kicked === true) {
+        showKickedOverlay(data.message);
+        checking = false;
+        return false;
+      }
+      // Also attach token to server if account had none yet
+      if (data && data.ok && !data.activeDeviceToken && u.phone) {
+        try {
+          fetch(window.SCA_EXEC_URL + "?action=login&phone=" + encodeURIComponent(u.phone)
+            + "&email=" + encodeURIComponent(u.email || "")
+            + "&name=" + encodeURIComponent(u.name || "")
+            + "&deviceToken=" + encodeURIComponent(tok)).catch(function(){});
+        } catch (e) {}
+      }
+    } catch (e) {
+      // Never lock out a legitimate student on temporary offline / slow network
+    }
+    checking = false;
+    return true;
+  };
+
+  // Run check automatically: on load, every 45s, and whenever user switches back to tab
+  setTimeout(window.verifyScaSingleSession, 1800);
+  setInterval(window.verifyScaSingleSession, 45000);
+  document.addEventListener("visibilitychange", function(){
+    if (document.visibilityState === "visible") window.verifyScaSingleSession();
+  });
+
+  // Also check right before opening any PDF / Quiz / Video
+  var _origOpenPreview = window.openPreview;
+  if (typeof _origOpenPreview === "function") {
+    window.openPreview = function(id){
+      window.verifyScaSingleSession().then(function(ok){
+        if (ok) _origOpenPreview(id);
+      });
+    };
+  }
+
+  // Gentle anti-copy / anti-save / anti-print deterrence on paid content
+  document.addEventListener("keydown", function(e){
+    var k = String(e.key || "").toLowerCase();
+    var isPaidOpen = false;
+    ["previewModal", "scaTimedQuizModal", "scaVideoModal"].forEach(function(id){
+      var el = document.getElementById(id);
+      if (el && el.classList.contains("open")) isPaidOpen = true;
+    });
+    if (isPaidOpen && (e.ctrlKey || e.metaKey) && (k === "s" || k === "p" || k === "u" || k === "c")) {
+      e.preventDefault();
+    }
+  });
+})();
+</script>
+
+
+<style id="scaPwAllenShieldCss">
+  #scaDynamicWatermark {
+    position: fixed; z-index: 1400; pointer-events: none; user-select: none;
+    font-size: 12px; font-weight: 900; color: rgba(255,255,255,0.28);
+    text-shadow: 0 1px 3px rgba(0,0,0,0.45);
+    transform: rotate(-18deg); white-space: nowrap;
+    display: none; transition: top 1.2s ease, left 1.2s ease;
+  }
+  #scaDynamicWatermark.show { display: block; }
+  body.sca-privacy-blur #previewModal.open .modal-body,
+  body.sca-privacy-blur #scaVideoModal.open .vp-stage,
+  body.sca-privacy-blur #scaTimedQuizModal.open .modal-body {
+    filter: blur(20px);
+    transition: filter .15s ease;
+  }
+  #scaAntiCheatToast {
+    position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+    z-index: 1500; background: #b91c1c; color: #fff; padding: 9px 16px;
+    border-radius: 12px; font-size: 12.5px; font-weight: 900;
+    box-shadow: 0 8px 24px rgba(0,0,0,.35); display: none; text-align: center;
+    max-width: 92vw;
+  }
+</style>
+<div id="scaDynamicWatermark" aria-hidden="true"></div>
+<div id="scaAntiCheatToast" role="alert"></div>
+
+<script id="scaPwAllenShieldScript">
+(function(){
+  var wm = document.getElementById("scaDynamicWatermark");
+  var toast = document.getElementById("scaAntiCheatToast");
+  var tabSwitches = 0, toastTimer = null;
+
+  function showToast(msg){
+    if (!toast) return;
+    toast.textContent = msg;
+    toast.style.display = "block";
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toast.style.display = "none"; }, 3500);
+  }
+
+  function isPaidOpen(){
+    return ["previewModal", "scaVideoModal", "scaTimedQuizModal"].some(function(id){
+      var el = document.getElementById(id);
+      return el && el.classList.contains("open");
+    });
+  }
+
+  function getWmText(){
+    var u = null;
+    try { u = (typeof currentUser !== "undefined" && currentUser) ? currentUser : JSON.parse(localStorage.getItem("sankalp_current_user") || "null"); } catch (e) {}
+    var idPart = u ? [u.name, u.phone, u.email].filter(Boolean).join(" • ") : "Sankalp Career Academy";
+    var timeStr = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+    return idPart + " • " + timeStr;
+  }
+
+  // Moving traceable watermark every 6 seconds across PDF, Video & Timed Quiz
+  function moveWm(){
+    if (!wm) return;
+    if (!isPaidOpen()) { wm.classList.remove("show"); return; }
+    wm.textContent = getWmText();
+    var top = 16 + Math.floor(Math.random() * 66);
+    var left = 8 + Math.floor(Math.random() * 54);
+    wm.style.top = top + "%";
+    wm.style.left = left + "%";
+    wm.classList.add("show");
+  }
+  setInterval(moveWm, 6000);
+  document.addEventListener("click", function(){ setTimeout(moveWm, 250); });
+
+  // Privacy Blur Curtain when tab/window loses focus (stops casual screenshots & tab switching)
+  document.addEventListener("visibilitychange", function(){
+    if (document.hidden && isPaidOpen()) {
+      document.body.classList.add("sca-privacy-blur");
+      var qm = document.getElementById("scaTimedQuizModal");
+      if (qm && qm.classList.contains("open")) {
+        tabSwitches++;
+        showToast("⚠️ Anti-Cheat Warning (" + tabSwitches + "): Test के दौरान टैब बदलना मना है!");
+      }
+    } else {
+      document.body.classList.remove("sca-privacy-blur");
+    }
+  });
+  window.addEventListener("blur", function(){
+    if (isPaidOpen()) document.body.classList.add("sca-privacy-blur");
+  });
+  window.addEventListener("focus", function(){
+    document.body.classList.remove("sca-privacy-blur");
+  });
+
+  // Disable right-click context menu inside paid readers
+  document.addEventListener("contextmenu", function(e){
+    if (isPaidOpen()) {
+      e.preventDefault();
+      showToast("🔒 Protected Content — Right-click & download बंद है।");
+    }
+  });
+})();
+</script>
+
+
+<script id="scaProEdTechUpgrades">
+(function(){
+  function escP(s){ return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+  function openProModal(title, bodyHtml){
+    var m = document.getElementById("scaUtilModal");
+    var t = document.getElementById("scaUtilModalTitle");
+    var b = document.getElementById("scaUtilModalBody");
+    if (!m || !t || !b) return;
+    t.textContent = title;
+    b.innerHTML = bodyHtml;
+    m.classList.add("open");
+  }
+  function getCurTrack(){
+    var sel = document.getElementById("staTrackSelect");
+    return sel ? sel.value : "12";
+  }
+
+  // ---- 1) Live Auto-Leaderboard (Top 10 Rankers per Track) ----
+  var rk = document.getElementById("staRankPill");
+  if (rk) rk.addEventListener("click", async function(){
+    var tr = getCurTrack();
+    openProModal("🏆 Leaderboard — Top 10 (" + tr.toUpperCase() + ")", '<div style="text-align:center;padding:20px;font-weight:800;">⏳ Live Rank लोड हो रही है...</div>');
+    try {
+      var res = await fetch(window.SCA_EXEC_URL + "?action=get_leaderboard&track=" + encodeURIComponent(tr));
+      var data = await res.json();
+      var rows = (data && Array.isArray(data.rows)) ? data.rows : [];
+      if (!rows.length) {
+        openProModal("🏆 Leaderboard — " + tr.toUpperCase(),
+          '<div style="text-align:center;padding:20px;font-size:13.5px;color:#475569;">अभी इस ट्रैक पर कोई टेस्ट स्कोर दर्ज नहीं है। पहला Timed Quiz देकर <b>Rank #1</b> बनें!</div>');
+        return;
+      }
+      var list = rows.map(function(r, i){
+        var med = i === 0 ? "🥇" : (i === 1 ? "🥈" : (i === 2 ? "🥉" : ("#" + (i + 1))));
+        return '<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid #e2e8f0;background:' + (i === 0 ? '#fffbeb' : '#fff') + ';margin-bottom:7px;">'
+          + '<div style="font-size:18px;font-weight:900;min-width:32px;text-align:center;">' + med + '</div>'
+          + '<div style="flex:1;min-width:0;"><div style="font-size:13.5px;font-weight:900;color:#0f172a;">' + escP(r.name) + '</div>'
+          + '<div style="font-size:11px;color:#64748b;">' + escP(r.quizTitle) + ' • ' + escP(r.date) + '</div></div>'
+          + '<div style="text-align:right;"><div style="font-size:14px;font-weight:900;color:#15803d;">' + escP(r.score) + '/' + escP(r.maxMarks) + '</div>'
+          + '<div style="font-size:11px;font-weight:800;color:#1d4ed8;">' + escP(r.accuracy) + '%</div></div></div>';
+      }).join("");
+      openProModal("🏆 Leaderboard — Top 10 (" + tr.toUpperCase() + ")", list);
+    } catch (e) {
+      openProModal("🏆 Leaderboard", '<div style="text-align:center;padding:20px;color:#b91c1c;font-weight:800;">⚠️ नेटवर्क त्रुटि — कृपया दोबारा प्रयास करें।</div>');
+    }
+  });
+
+  // ---- 2) Test Attempt History & Progress Bar Chart ----
+  var hp = document.getElementById("staHistoryPill");
+  if (hp) hp.addEventListener("click", function(){
+    var hist = [];
+    try { hist = JSON.parse(localStorage.getItem("sca_quiz_history_v1") || "[]"); } catch (e) {}
+    if (!hist.length) {
+      openProModal("📊 Test History & Analytics",
+        '<div style="text-align:center;padding:22px;font-size:13.5px;color:#475569;">अभी कोई टेस्ट attempt सेव नहीं है। जैसे ही आप पहला Timed Quiz पूरा करेंगे, आपका स्कोर और progress chart यहाँ दिखेगा!</div>');
+      return;
+    }
+    var avg = Math.round(hist.reduce(function(a, b){ return a + (Number(b.accuracy) || 0); }, 0) / hist.length);
+    var chart = '<div style="display:flex;align-items:flex-end;gap:6px;height:90px;padding:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;margin-bottom:12px;">'
+      + hist.slice(0, 10).reverse().map(function(h){
+          var pct = Math.max(8, Math.min(100, Number(h.accuracy) || 0));
+          var col = pct >= 75 ? "#15803d" : (pct >= 45 ? "#d97706" : "#dc2626");
+          return '<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;height:100%;justify-content:flex-end;">'
+            + '<span style="font-size:9px;font-weight:900;color:' + col + ';">' + h.accuracy + '%</span>'
+            + '<div style="width:100%;height:' + pct + '%;background:' + col + ';border-radius:6px 6px 2px 2px;"></div></div>';
+        }).join("") + '</div>';
+    var items = hist.slice(0, 15).map(function(h){
+      return '<div style="padding:9px 11px;border:1px solid #e2e8f0;border-radius:10px;margin-bottom:6px;background:#fff;display:flex;justify-content:space-between;align-items:center;gap:8px;">'
+        + '<div style="min-width:0;"><div style="font-size:13px;font-weight:900;color:#0f172a;">' + escP(h.title) + '</div>'
+        + '<div style="font-size:11px;color:#64748b;">' + escP(h.date) + ' • ✅' + h.correct + ' ❌' + h.wrong + ' ⏭' + h.skipped + '</div></div>'
+        + '<div style="text-align:right;white-space:nowrap;"><b style="font-size:13.5px;color:#0f172a;">' + h.score + '/' + h.maxMarks + '</b><br><span style="font-size:11px;font-weight:800;color:#1d4ed8;">' + h.accuracy + '%</span></div></div>';
+    }).join("");
+    openProModal("📊 Test History (" + hist.length + " Attempts • Avg " + avg + "%)", chart + items);
+  });
+
+  // ---- 3) Doubt Submission Box (Google Sheet + WhatsApp Fallback) ----
+  var dp = document.getElementById("staDoubtPill");
+  if (dp) dp.addEventListener("click", function(){
+    var tr = getCurTrack();
+    openProModal("❓ Ask a Doubt — Mohit Redhu Sir",
+      '<form id="scaDoubtForm" style="display:flex;flex-direction:column;gap:10px;">'
+      + '<input type="text" id="scaDoubtSubj" placeholder="Subject / Chapter (जैसे Physics - Electricity)" required style="padding:10px 12px;border:1.5px solid #cbd5e1;border-radius:10px;font-size:13.5px;">'
+      + '<textarea id="scaDoubtText" rows="4" placeholder="अपना प्रश्न या डाउट साफ-साफ लिखें..." required style="padding:10px 12px;border:1.5px solid #cbd5e1;border-radius:10px;font-size:13.5px;resize:vertical;"></textarea>'
+      + '<button type="submit" class="sta-open-btn" style="background:#0f172a;color:#fde68a;padding:11px;font-size:13.5px;">📨 Send Doubt to Sir</button>'
+      + '<a id="scaDoubtWaBtn" target="_blank" rel="noopener" href="https://wa.me/919050255831" style="text-align:center;text-decoration:none;background:#15803d;color:#fff;padding:10px;border-radius:10px;font-size:13px;font-weight:900;">💬 Send Photo / Doubt on WhatsApp</a>'
+      + '<div id="scaDoubtMsg" style="font-size:12.5px;font-weight:800;text-align:center;"></div></form>'
+    );
+    var form = document.getElementById("scaDoubtForm");
+    if (form) form.onsubmit = async function(ev){
+      ev.preventDefault();
+      var subj = document.getElementById("scaDoubtSubj").value.trim();
+      var txt = document.getElementById("scaDoubtText").value.trim();
+      var msg = document.getElementById("scaDoubtMsg");
+      var uObj = null;
+      try { uObj = (typeof currentUser !== "undefined" && currentUser) ? currentUser : JSON.parse(localStorage.getItem("sankalp_current_user") || "null"); } catch (e) {}
+      msg.style.color = "#1d4ed8"; msg.textContent = "⏳ भेज रहे हैं...";
+      try {
+        var qs = "?action=submit_doubt&track=" + encodeURIComponent(tr)
+          + "&subject=" + encodeURIComponent(subj)
+          + "&doubt=" + encodeURIComponent(txt)
+          + "&name=" + encodeURIComponent((uObj && uObj.name) || "Student")
+          + "&phone=" + encodeURIComponent((uObj && uObj.phone) || "")
+          + "&email=" + encodeURIComponent((uObj && uObj.email) || "");
+        var r = await fetch(window.SCA_EXEC_URL + qs);
+        var d = await r.json();
+        if (d && d.ok) {
+          msg.style.color = "#15803d"; msg.textContent = "✅ " + (d.message || "Doubt sent!");
+          form.reset();
+        } else {
+          msg.style.color = "#b91c1c"; msg.textContent = (d && d.message) || "Failed — please use WhatsApp.";
+        }
+      } catch (e) {
+        msg.style.color = "#b91c1c"; msg.textContent = "Network issue — please send via WhatsApp button above.";
+      }
+    };
+  });
+
+  // ---- 4) Chapter / Item Completion Tracker (☐ / ✓ Done + Progress Bar) ----
+  function getDoneMap(){
+    try { return JSON.parse(localStorage.getItem("sca_done_items_v1") || "{}"); } catch (e) { return {}; }
+  }
+  function saveDoneMap(m){
+    try { localStorage.setItem("sca_done_items_v1", JSON.stringify(m)); } catch (e) {}
+  }
+  function decorateDoneCheckboxes(){
+    var items = document.querySelectorAll("#staContent .sta-item");
+    var anyOpen = document.querySelectorAll("#staContent .sta-item [data-sta-open]").length;
+    if (!items.length || !anyOpen) {
+      var oldBar = document.getElementById("scaChapterProgBar");
+      if (oldBar) oldBar.remove();
+      return;
+    }
+    var done = getDoneMap();
+    var total = 0, finished = 0;
+    items.forEach(function(row){
+      var openBtn = row.querySelector("[data-sta-open]");
+      if (!openBtn) return;
+      var id = openBtn.getAttribute("data-sta-open");
+      if (!id) return;
+      total++;
+      if (done[id]) finished++;
+      if (row.querySelector(".sca-done-chk")) return;
+      var chk = document.createElement("button");
+      chk.type = "button";
+      chk.className = "sca-done-chk";
+      chk.title = "Mark completed";
+      chk.style.cssText = "border:1.5px solid " + (done[id] ? "#15803d" : "#cbd5e1") + ";background:" + (done[id] ? "#dcfce7" : "#f8fafc") + ";color:" + (done[id] ? "#15803d" : "#64748b") + ";border-radius:8px;padding:4px 7px;font-size:12px;font-weight:900;cursor:pointer;flex-shrink:0;";
+      chk.textContent = done[id] ? "✓" : "○";
+      chk.onclick = function(ev){
+        ev.stopPropagation();
+        var cur = getDoneMap();
+        if (cur[id]) delete cur[id]; else cur[id] = true;
+        saveDoneMap(cur);
+        chk.style.borderColor = cur[id] ? "#15803d" : "#cbd5e1";
+        chk.style.background = cur[id] ? "#dcfce7" : "#f8fafc";
+        chk.style.color = cur[id] ? "#15803d" : "#64748b";
+        chk.textContent = cur[id] ? "✓" : "○";
+        updateProgBar();
+      };
+      row.insertBefore(chk, row.firstChild);
+    });
+    updateProgBar();
+  }
+  function updateProgBar(){
+    var items = document.querySelectorAll("#staContent .sta-item .sca-done-chk");
+    var host = document.getElementById("staContent");
+    if (!host || !items.length) return;
+    var done = getDoneMap();
+    var tot = items.length, fin = 0;
+    document.querySelectorAll("#staContent .sta-item [data-sta-open]").forEach(function(b){ if (done[b.getAttribute("data-sta-open")]) fin++; });
+    var pct = Math.round((fin / Math.max(1, tot)) * 100);
+    var bar = document.getElementById("scaChapterProgBar");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "scaChapterProgBar";
+      bar.style.cssText = "background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:8px 12px;margin-bottom:10px;font-size:12px;font-weight:800;color:#0f172a;";
+      host.insertBefore(bar, host.firstChild);
+    }
+    bar.innerHTML = '<div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>📈 Your Progress</span><span>' + fin + ' / ' + tot + ' Completed (' + pct + '%)</span></div>'
+      + '<div style="height:7px;background:#e2e8f0;border-radius:999px;overflow:hidden;"><div style="height:100%;width:' + pct + '%;background:#15803d;transition:width .3s;"></div></div>';
+  }
+  setInterval(decorateDoneCheckboxes, 900);
+
+  // ---- 5) Pass Validity Date & Printable Receipt inside My Items ----
+  var myBtn = document.getElementById("staMyBtn");
+  if (myBtn) myBtn.addEventListener("click", function(){
+    setTimeout(function(){
+      var lb = document.getElementById("libBody");
+      if (!lb || lb.querySelector("#scaValidityReceiptBox")) return;
+      var uObj = null;
+      try { uObj = (typeof currentUser !== "undefined" && currentUser) ? currentUser : JSON.parse(localStorage.getItem("sankalp_current_user") || "null"); } catch (e) {}
+      var meta = (uObj && uObj.classPassMeta) || {};
+      var keys = Object.keys(meta);
+      var rows = keys.map(function(k){
+        var exp = meta[k] && meta[k].expiresAt ? new Date(meta[k].expiresAt).toLocaleDateString("en-IN") : "365 Days";
+        return '<div>• <b>' + escP(k.toUpperCase()) + ' Pass</b> — Valid till: <b>' + escP(exp) + '</b> (₹' + escP(meta[k].amount || "-") + ')</div>';
+      }).join("");
+      var box = document.createElement("div");
+      box.id = "scaValidityReceiptBox";
+      box.style.cssText = "margin-top:12px;border:1.5px solid #86efac;background:#f0fdf4;color:#14532d;border-radius:14px;padding:12px;font-size:12px;line-height:1.6;";
+      box.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">'
+        + '<b>🧾 Pass Validity &amp; Receipt</b>'
+        + '<button type="button" id="scaPrintReceiptBtn" style="border:1px solid #15803d;background:#fff;color:#15803d;border-radius:7px;padding:2px 8px;font-size:11px;font-weight:800;cursor:pointer;">🖨 Print</button></div>'
+        + (rows || '<div>• सभी Class/Exam Passes की वैलिडिटी खरीद की तारीख से <b>365 दिन (1 साल)</b> होती है।</div>');
+      lb.appendChild(box);
+      var prb = document.getElementById("scaPrintReceiptBtn");
+      if (prb) prb.onclick = function(){
+        var w = window.open("", "_blank", "width=520,height=640");
+        if (!w) return;
+        w.document.write('<!DOCTYPE html><html><head><title>Fee Receipt — Sankalp Career Academy</title></head><body style="font-family:system-ui,sans-serif;padding:28px;color:#0f172a;">'
+          + '<h2 style="margin:0 0 4px;">Sankalp Career Academy, Assandh</h2>'
+          + '<div style="font-size:13px;color:#475569;margin-bottom:14px;">Mohit Redhu Sir • +91 90502 55831 • UPI: 9050255831@upi</div><hr>'
+          + '<div style="font-size:14px;line-height:1.8;margin:12px 0;">'
+          + '<b>Student:</b> ' + escP((uObj && uObj.name) || "-") + '<br>'
+          + '<b>Phone:</b> ' + escP((uObj && uObj.phone) || "-") + '<br>'
+          + '<b>Gmail:</b> ' + escP((uObj && uObj.email) || "-") + '<br>'
+          + '<b>Date:</b> ' + new Date().toLocaleDateString("en-IN") + '</div><hr>'
+          + '<div style="font-size:14px;line-height:1.8;margin:12px 0;">' + (rows || 'Active Class/Exam Passes (365 Days Validity)') + '</div>'
+          + '<div style="margin-top:24px;font-size:12px;color:#64748b;">Computer-generated receipt from sankalpcareeracademy.com</div></body></html>');
+        w.document.close();
+        setTimeout(function(){ w.print(); }, 250);
+      };
+    }, 240);
+  });
 })();
 </script>
 
